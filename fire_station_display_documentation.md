@@ -2,7 +2,7 @@
 
 *Technical Reference Guide for Department Staff, Administrators, and IT Support*
 
-Last Updated: November 19, 2026
+Last Updated: December 14, 2026
 
 Maintained by: Brandon Wehner
 
@@ -26,6 +26,7 @@ Maintained by: Brandon Wehner
 - [9. Project: Department News Display](#9-project-department-news-display)
 - [10. Project: Weather Display](#10-project-weather-display)
 - [11. Project: Newsletter Slides Display](#11-project-newsletter-slides-display)
+- [11A. Project: Status Dashboard](#11a-project-status-dashboard)
 - [12. Shared Utilities](#12-shared-utilities)
 - [13. Deployment & Maintenance Workflow](#13-deployment--maintenance-workflow)
 - [14. IT Support Reference](#14-it-support-reference)
@@ -35,7 +36,7 @@ Maintained by: Brandon Wehner
 
 ## 1.1 Purpose
 
-The Fire Station Display Board system is a set of digital display screens deployed throughout the fire station that provide firefighters with real-time and regularly updated operational information. Content displayed includes traffic camera feeds, river gauge levels and hydrographs, Google Slides presentations with department announcements, rotating safety messages, a station calendar with weather data, a probationary firefighter spotlight, department and station-specific news, a full weather display with animated radar, and newsletter slide images that start and expire automatically on their own dates.
+The Fire Station Display Board system is a set of digital display screens deployed throughout the fire station that provide firefighters with real-time and regularly updated operational information. Content displayed includes traffic camera feeds, river gauge levels and hydrographs, Google Slides presentations with department announcements, rotating safety messages, a station calendar with weather data, a probationary firefighter spotlight, department and station-specific news, a full weather display with animated radar, and newsletter slide images that start and expire automatically on their own dates. A separate staff-only status page (Section 11A) shows the health of every Worker at once.
 
 The system was designed with two core constraints in mind:
 
@@ -73,7 +74,7 @@ Each Worker is deployed independently and has its own URL. A display screen is c
 |RainViewer API    |Animated radar tile data for the weather display              |Free / Public              |
 |NOAA NWPS API     |River gauge data (stage, flood thresholds, forecasts)         |Free / Public              |
 |ND DOT / USGS     |Traffic camera and river camera image sources                 |Free / Public              |
-|UptimeRobot       |Uptime monitoring for all 9 Workers with email alerts         |Free tier                  |
+|UptimeRobot       |Uptime monitoring for all 10 Workers with email alerts        |Free tier                  |
 
 # 2. Account & Access Guide
 
@@ -85,7 +86,7 @@ Each Worker is deployed independently and has its own URL. A display screen is c
 |GitHub      |github.com/wehnerb                                                          |All source code repositories and deployment workflows                      |
 |Google Cloud|console.cloud.google.com — [bwehner@fargond.gov](mailto:bwehner@fargond.gov)|Google Slides, Sheets, and Drive API access and service account credentials|
 |AirNow      |docs.airnowapi.org — [bwehner@fargond.gov](mailto:bwehner@fargond.gov)      |AirNow API key for weather display AQI data                                |
-|UptimeRobot |uptimerobot.com — [bwehner@fargond.gov](mailto:bwehner@fargond.gov)         |Uptime monitoring for all 9 Workers, email alerts on downtime              |
+|UptimeRobot |uptimerobot.com — [bwehner@fargond.gov](mailto:bwehner@fargond.gov)         |Uptime monitoring for all 10 Workers, email alerts on downtime              |
 
 ## 2.2 GitHub Repositories
 
@@ -100,6 +101,7 @@ Each Worker is deployed independently and has its own URL. A display screen is c
 |department-news-display         |department-news-display.bwehner.workers.dev         |Department-wide and station-specific news card display      |
 |weather-display                 |weather-display.bwehner.workers.dev                 |Full weather display with radar, conditions, and alerts     |
 |newsletter-slides-display       |newsletter-slides-display.bwehner.workers.dev       |Expiring newsletter slide images from a Drive folder, with automatic start and end dates|
+|status-dashboard                |status-dashboard.bwehner.workers.dev                |Staff-only status page showing the /healthz result of every Worker above, production and staging (no staging branch of its own — see Section 11A)|
 |ffd-station-display-utils       |(shared library — no Worker URL)                    |Shared design tokens, helpers, and utilities for all Workers|
 
 ## 2.3 GitHub Secrets Reference
@@ -120,14 +122,14 @@ Each GitHub repository stores secrets that are injected into the Cloudflare Work
 |NEXTCLOUD_USERNAME          |calendar-display only                                                           |Nextcloud login username (shown when creating an app password — not the display name).                                                                                                                    |
 |NEXTCLOUD_PASSWORD          |calendar-display only                                                           |Nextcloud app password. Generate at: Nextcloud → Settings → Security → Devices & sessions → Create new app password.                                                                                      |
 |AIRNOW_API_KEY              |weather-display only                                                            |AirNow API key for AQI data. Set in Cloudflare dashboard (not GitHub Actions). Register at docs.airnowapi.org. Free tier is sufficient.                                                                   |
-|WORKER_REPO_DISPATCH_TOKEN  |ffd-station-display-utils only                                                  |Fine-grained GitHub personal access token with actions: write and contents: write on every Worker repository. Used by notify-workers.yml to start each Worker’s utils sync (Section 12.4). Create it under GitHub → Settings → Developer settings → Personal access tokens → Fine-grained tokens. Fine-grained tokens expire: note the expiration date, and when it passes (or a new Worker repository is added) update the token’s repository access or create a replacement and update the secret.|
+|WORKER_REPO_DISPATCH_TOKEN  |ffd-station-display-utils only                                                  |Fine-grained GitHub personal access token with actions: write and contents: write on every Worker repository (including status-dashboard). Used by notify-workers.yml to start each Worker’s utils sync (Section 12.4). Create it under GitHub → Settings → Developer settings → Personal access tokens → Fine-grained tokens. Fine-grained tokens expire: note the expiration date, and when it passes (or a new Worker repository is added) update the token’s repository access or create a replacement and update the secret.|
 
 |**Where to Find These Secret Values**                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 |-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 |CLOUDFLARE_API_TOKEN: Log in to dash.cloudflare.com, go to My Profile → API Tokens → Create Token. Use the “Edit Cloudflare Workers” template. Copy the generated token — it is only shown once.                                                                                                                                                                                                                                                                                                                                                                   |
 |CLOUDFLARE_ACCOUNT_ID: Log in to dash.cloudflare.com and go to Workers & Pages → Overview. The Account ID is displayed in the right sidebar.                                                                                                                                                                                                                                                                                                                                                                                                                       |
 |GOOGLE_SERVICE_ACCOUNT_EMAIL and GOOGLE_PRIVATE_KEY: Log in to console.cloud.google.com and open the slide-timing project. Go to IAM & Admin → Service Accounts → slide-timing-worker → Keys → Add Key → Create new key (JSON). Download the JSON file. The client_email field is your GOOGLE_SERVICE_ACCOUNT_EMAIL and the private_key field is your GOOGLE_PRIVATE_KEY. Store the JSON file securely and delete it after copying the values into the GitHub repository secrets (and into the Cloudflare dashboard for any Worker whose deploy.yml does not push them).                                                                                       |
-|Note: river-level-display does not require any Google credentials. daily-message-display, probationary-firefighter-display, department-news-display, and newsletter-slides-display all use the same service account as slide-timing-proxy. For daily-message-display and newsletter-slides-display, set the values as GitHub repository secrets (deploy.yml pushes them to Cloudflare on every deploy). For probationary-firefighter-display and department-news-display, set the values in the Cloudflare dashboard (Workers & Pages → [Worker Name] → Settings → Variables and Secrets), for both the production Worker and its -staging counterpart. calendar-display uses Nextcloud WebDAV and does not require Google credentials. weather-display requires AIRNOW_API_KEY set in the Cloudflare dashboard.|
+|Note: river-level-display does not require any Google credentials. daily-message-display, probationary-firefighter-display, department-news-display, and newsletter-slides-display all use the same service account as slide-timing-proxy. For daily-message-display and newsletter-slides-display, set the values as GitHub repository secrets (deploy.yml pushes them to Cloudflare on every deploy). For probationary-firefighter-display and department-news-display, set the values in the Cloudflare dashboard (Workers & Pages → [Worker Name] → Settings → Variables and Secrets), for both the production Worker and its -staging counterpart. calendar-display uses Nextcloud WebDAV and does not require Google credentials. weather-display requires AIRNOW_API_KEY set in the Cloudflare dashboard. status-dashboard needs no Worker secrets at all — only the two Cloudflare repository secrets (CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID) used by its deploy.yml.|
 
 |**Important — Where Worker Secrets Are Stored**|
 |----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
@@ -142,7 +144,7 @@ If a new person takes over maintenance of this system, the following steps must 
 1. Create a GitHub account for the new administrator if they do not have one.
 1. Go to github.com/wehnerb and transfer ownership of each repository to the new account under Settings → Danger Zone → Transfer ownership. Alternatively, add the new person as an owner of the organization.
 1. The new administrator must re-add all GitHub Secrets listed in Section 2.3 to each repository under their account. GitHub cannot display a stored secret, so the values must be collected again from their original sources (see “Where to Find These Secret Values”).
-1. The WORKER_REPO_DISPATCH_TOKEN fine-grained token belongs to the account that created it, so the new administrator must create a new one with actions: write and contents: write on all 9 Worker repositories and save it as a secret in ffd-station-display-utils.
+1. The WORKER_REPO_DISPATCH_TOKEN fine-grained token belongs to the account that created it, so the new administrator must create a new one with actions: write and contents: write on all 10 Worker repositories and save it as a secret in ffd-station-display-utils.
 
 ### Step 2 — Cloudflare
 
@@ -168,7 +170,7 @@ If a new person takes over maintenance of this system, the following steps must 
 ### Step 5 — UptimeRobot
 
 1. Go to uptimerobot.com and create a new account for the new administrator.
-1. Recreate all 9 monitors (see Section 14.4) under the new account.
+1. Recreate all 10 monitors (see Section 14.4) under the new account.
 1. Set the alert contact to the new administrator’s department email.
 
 *Note: river-level-display has no Google Cloud dependency. calendar-display uses Nextcloud WebDAV and has no Google Cloud dependency — the new administrator only needs to update the NEXTCLOUD_URL, NEXTCLOUD_USERNAME, and NEXTCLOUD_PASSWORD secrets in the Cloudflare dashboard.*
@@ -1002,7 +1004,7 @@ This same zone-vs-county issue and fix also applies to the calendar-display Work
 ## 10.7 AirNow API Key
 
 
-The AIRNOW_API_KEY secret must be set in the Cloudflare dashboard for both the production and staging workers. Register for a free key at docs.airnowapi.org. If the key is missing or the AirNow API is unavailable, the AQI badge is silently omitted and all other weather data renders normally.
+The AIRNOW_API_KEY secret must be set in the Cloudflare dashboard for both the production and staging workers. Register for a free key at docs.airnowapi.org. If the key is missing or the AirNow API is unavailable, the AQI badge is silently omitted and all other weather data renders normally. This is deliberate: because the air-quality data is optional, weather-display keeps reporting “status: healthy” even while its airnow check is failing (for example “airnow: unexpected status 401” after a bad key). The status dashboard (Section 11A) still flags this as Degraded (“Reports healthy, but 1 check is failing”), because it treats any failing check as a problem; UptimeRobot, which looks only at the HTTP status, does not alert.
 
 ### AirNow Endpoint (June 2026 Migration)
 
@@ -1159,11 +1161,110 @@ Changing any constant is a normal code change: edit src/index.js on the staging 
 
 The full process, including the order in which files must be uploaded, is in Section 13.5. Worker-specific items: create the dedicated Drive folder and share it with the service account email, create the five GitHub secrets listed in Section 11.2, and put the three GOOGLE_ values in GitHub (deploy.yml pushes them to Cloudflare; see Section 2.3).
 
+# 11A. Project: Status Dashboard
+
+*(Numbered 11A so that the section numbers and cross-references elsewhere in this document stay unchanged.)*
+
+## 11A.1 Purpose & Problem Solved
+
+Every Worker has its own /healthz page, and UptimeRobot checks them only every 5 minutes on the free tier and reports only up or down. The Status Dashboard is one page that shows the live /healthz result of every Worker, production and staging, at the same time (18 endpoints for the 9 display Workers). Each endpoint gets a status light (Healthy, Degraded or Down) and, when something is not fully working, a message naming the check that failed, for example “nextcloud: authentication failed (401) — check NEXTCLOUD_PASSWORD”. It is a staff tool for checking system health; it is not shown on a station display.
+
+## 11A.2 Repository & Deployment
+
+|**Item**         |**Value**                                                                                                                                  |
+|-----------------|-------------------------------------------------------------------------------------------------------------------------------------------|
+|GitHub Repository|github.com/wehnerb/status-dashboard (public; the only branch is main)                                                                      |
+|Production URL   |<https://status-dashboard.bwehner.workers.dev/>                                                                                            |
+|Staging URL      |None. This Worker has no staging branch or staging Worker; every change is made on a branch and merged by pull request into main, which deploys production. |
+|Health Check     |<https://status-dashboard.bwehner.workers.dev/healthz> (reports only that this Worker itself is running; it does not check the other Workers)|
+|Worker File      |src/index.js                                                                                                                               |
+|Secrets Required |CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID (GitHub repository secrets). No Worker secrets: it reads only public pages.                |
+
+Repository layout: .github/workflows/deploy.yml (deploys on every push to main, or by hand), .github/workflows/sync-utils.yml (shared-utilities sync that targets main), src/index.js, src/shared/ (copied automatically from ffd-station-display-utils — never edit it by hand), wrangler.toml, README.md, .gitignore.
+
+Because there is no staging Worker, test a change by reviewing the pull request and, if needed, running the Worker locally; after merging, load the production page and check that all endpoints still read correctly. To roll back, revert the commit on main (Section 13.2, “Rolling Back a Change”).
+
+## 11A.3 Paths
+
+The Worker serves / (the dashboard page), /healthz (its own health check) and /robots.txt (disallows all crawlers). It takes no URL parameters and has no layout options. Any other path returns 404, and only GET and HEAD requests are accepted (other methods get 405). The page sends noindex headers and contains no JavaScript.
+
+## 11A.4 How It Works
+
+1. When the page is loaded, the Worker requests the /healthz URL of each Worker in parallel. The URLs are built from the subdomain and the list of Worker names in the CONFIG block of src/index.js (production uses the name as is; staging adds “-staging”).
+1. Each request has an 8-second timeout. Redirects are not followed.
+1. The plain-text answer is read line by line (“key: value”). The “status” line is the Worker’s own verdict; every other line except “worker” is a dependency check (for example nextcloud, nws, airnow, google-apis). New checks added to a Worker later appear automatically.
+1. Each endpoint is classified using the rules below, and the page is built with the worst state in the banner at the top.
+1. The finished page is kept in the Cloudflare cache for 10 seconds (CACHE_SECONDS), so several people loading it at once share one set of checks. The page shows the time of the check in Central time (CST/CDT).
+
+|**State** |**Rule**                                                                                                              |
+|----------|----------------------------------------------------------------------------------------------------------------------|
+|Healthy   |The Worker reports “status: healthy” and no check is failing.                                                         |
+|Degraded  |The Worker reports “status: degraded”, or it reports healthy but at least one check is failing (an inconsistent result is never shown as green).|
+|Down      |No response, a timeout, a network error, a redirect, a body that cannot be read, or any other reported status.       |
+
+A check counts as OK when its value starts with “reachable”, as skipped (gray dot, never a failure) when it starts with “skipped”, and as failing otherwise. The text of the response, not the HTTP code, decides the state; the HTTP code is shown for information only. When a response cannot be read, the card shows the HTTP code and the first part of the response body to help diagnose it.
+
+## 11A.5 Configuration
+
+Key constants in the CONFIG block at the top of src/index.js:
+
+|**Constant**                  |**Description**                                                                                                  |
+|------------------------------|-----------------------------------------------------------------------------------------------------------------|
+|WORKERS_SUBDOMAIN             |The Cloudflare workers.dev subdomain (bwehner).                                                                  |
+|WORKER_NAMES                  |The list of Worker names to check (currently the 9 display Workers). **Add each new Worker here** (Section 13.5).|
+|ENVIRONMENTS                  |The environments shown: production and staging (staging adds the “-staging” suffix).                             |
+|HEALTHZ_PATH                  |The path requested on every Worker (/healthz).                                                                   |
+|FETCH_TIMEOUT_MS              |How long to wait for one Worker before reporting it Down (default: 8000).                                        |
+|CACHE_SECONDS                 |How long the finished page is reused (default: 10). Set to 0 to run live checks on every load.                    |
+|MAX_BODY_CHARS, MAX_VALUE_DISPLAY_CHARS, SNIPPET_CHARS|Limits on how much of another Worker’s response is read and shown, so one bad response cannot flood the page.|
+|MAX_SUBREQUESTS               |Safety cap on the number of Workers requested per page load (default: 45; Cloudflare’s Free plan allows 50 subrequests per request).|
+|DISPLAY_TIME_ZONE             |Time zone for the “Checked” time (America/Chicago).                                                              |
+|PAGE_TITLE                    |Heading text of the page.                                                                                        |
+|CHECK_OK_PREFIX, CHECK_SKIPPED_PREFIX|The words a check value must start with to count as OK or skipped.                                     |
+
+Changing any constant is a normal code change (Section 13.2, using main as described in Section 11A.2).
+
+## 11A.6 Request Cost and Limits
+
+Every uncached page load uses 1 request for the dashboard plus 1 request to each Worker it checks (18), and all of them count against the Cloudflare Free plan’s 100,000 requests per day (Section 14.5). With the 10-second cache, the most that can happen is about 6 checks per minute no matter how many people have the page open. The UptimeRobot monitor on this Worker’s own /healthz does not trigger the 18 checks. The 18 Worker checks also use 18 of the 50 allowed subrequests per page load. The MAX_SUBREQUESTS cap of 45 endpoints allows 22 Workers (production and staging); adding more than that needs a design change. This Worker’s CPU time per request has not been measured: check Metrics → CPU Time in the Cloudflare dashboard (the Free plan allows 10 ms).
+
+## 11A.7 Why the global_fetch_strictly_public Flag Is Needed
+
+By default a Worker cannot fetch another Worker on the same Cloudflare account through its workers.dev address; the request is refused (Cloudflare error 1042, which showed up as “HTTP 404” and every endpoint Down when this Worker was first deployed). wrangler.toml therefore contains compatibility_flags = ["global_fetch_strictly_public"], which makes these requests go out over the public internet instead. **Do not remove the flag.** If every endpoint ever shows Down with HTTP 404 and a body mentioning “error code: 1042”, check that the flag is still in wrangler.toml and that the latest deploy ran. (Cloudflare’s alternative, service bindings, was not used because it would require a binding entry for every Worker.)
+
+## 11A.8 Failure Behavior
+
+|**Situation**                                           |**What the page shows**                                                                                      |
+|--------------------------------------------------------|-------------------------------------------------------------------------------------------------------------|
+|A Worker does not answer within 8 seconds               |That endpoint is Down with a timeout message.                                                                |
+|A Worker cannot be reached (network error)              |That endpoint is Down with a message that it could not be reached.                                           |
+|A Worker answers with an unexpected body or a redirect  |That endpoint is Down, with the HTTP code and the start of the body (or the redirect) in the message.        |
+|A Worker reports degraded, or healthy with a failing check|Degraded, with a message naming each failing check and the text the Worker gave.                           |
+|The cache is unavailable                                |The page still works and runs the checks live on every load.                                                 |
+|More endpoints are listed than MAX_SUBREQUESTS          |The extra endpoints are not checked or shown, and the page says so.                                          |
+
+If this dashboard Worker itself is down, the page does not load at all. UptimeRobot monitors its /healthz (Section 14.4) for that reason.
+
+## 11A.9 Security Notes
+
+- No secrets, tokens or credentials are used or shown; every page it reads is already public.
+- The dashboard page is itself public to anyone who knows the URL (as are all the Worker URLs). It reveals which Workers exist and the text of their health checks, never a secret value. If the /healthz pages are ever put behind authentication, this dashboard would show them as Down until it is given credentials.
+- All text received from other Workers is HTML-escaped before it is shown. No JavaScript is served, and a Content-Security-Policy of default-src 'none' (with inline styles allowed) is sent. Pages are marked noindex and robots.txt disallows crawlers.
+- The Worker does not set X-Frame-Options (Section 13.3).
+
+## 11A.10 Shared Utilities, Colors and Fonts
+
+The page uses the shared design tokens (colors.js) and the status-light colors in status-colors.js (Sections 12.3 and 12.5). To change a status color, change it in ffd-station-display-utils, not here. Only font weights 400 and 700 are used, like every other Worker. This repository has no staging branch, so its shared-utilities sync works differently (Section 12.4).
+
+## 11A.11 Setting Up or Rebuilding This Worker
+
+Follow Section 13.5 with these differences: there is no staging branch or staging Worker, so work on main through pull requests; sync-utils.yml is the main-only version found in this repository, not the standard one; wrangler.toml has no [env.staging] block but does contain the global_fetch_strictly_public flag; and no Worker-specific secrets are needed.
+
 # 12. Shared Utilities
 
 ## 12.1 Overview
 
-The ffd-station-display-utils repository contains shared design tokens, helper functions, and utility modules used by all 9 Worker projects. All Workers sync from this repository automatically via a GitHub Actions pipeline whenever the shared utilities are updated (Section 12.4). In each Worker repository the shared files live in src/shared/, which the pipeline overwrites — never edit files there by hand.
+The ffd-station-display-utils repository contains shared design tokens, helper functions, and utility modules used by all 10 Worker projects. All Workers sync from this repository automatically via a GitHub Actions pipeline whenever the shared utilities are updated (Section 12.4). In each Worker repository the shared files live in src/shared/, which the pipeline overwrites — never edit files there by hand.
 
 ## 12.2 Repository
 
@@ -1182,6 +1283,7 @@ The ffd-station-display-utils repository contains shared design tokens, helper f
 |----------------|----------------------------------------------------------------------------------------------------------------------------------------------|
 |colors.js       |Design tokens: background colors, font stacks, text opacity hierarchy, border levels, card elevation levels, accent color                     |
 |alert-colors.js |Alert color tokens: warning/watch/advisory backgrounds, borders, and text colors                                                              |
+|status-colors.js|Status-light color tokens (OK, degraded, down, skipped) used by the status dashboard; independent of alert-colors.js so that changing weather-alert colors never changes a status light|
 |layouts.js      |Layout dimensions for wide, full, split, and tri display sizes                                                                                |
 |fetch-helpers.js|fetchWithTimeout helper with AbortController for all upstream API fetches                                                                     |
 |html.js         |escapeHtml and sanitizeParam helper functions for safe HTML output                                                                            |
@@ -1192,7 +1294,7 @@ The ffd-station-display-utils repository contains shared design tokens, helper f
 
 Shared files flow from this repository to every Worker repository through two workflows.
 
-**1. notify-workers.yml (in ffd-station-display-utils).** It runs when the VERSION file changes on the staging branch, or when started by hand from the Actions tab. It sends a repository_dispatch event (type utils-updated) to each of the 9 Worker repositories listed in its REPOS list, using the WORKER_REPO_DISPATCH_TOKEN secret. A repository that is missing from the list, misspelled, or outside the token’s repository access is not notified (a misspelled name makes the job fail with a 404 on that entry).
+**1. notify-workers.yml (in ffd-station-display-utils).** It runs when the VERSION file changes on the staging branch, or when started by hand from the Actions tab. It sends a repository_dispatch event (type utils-updated) to each of the 10 Worker repositories listed in its REPOS list (the 9 display Workers and status-dashboard), using the WORKER_REPO_DISPATCH_TOKEN secret. A repository that is missing from the list, misspelled, or outside the token’s repository access is not notified (a misspelled name makes the job fail with a 404 on that entry).
 
 **2. sync-utils.yml (in each Worker repository).** It runs when it receives that event, or when started by hand. It:
 
@@ -1200,6 +1302,8 @@ Shared files flow from this repository to every Worker repository through two wo
 1. Replaces src/shared/ with the utils/ folder plus the VERSION file.
 1. If nothing changed, stops with “Already up to date.” Otherwise it commits the change to a branch named sync-utils-v followed by the version, opens a pull request to staging, and merges it.
 1. Merges staging into main with a merge commit, then deletes the sync branch.
+
+**status-dashboard exception.** status-dashboard has no staging branch, so its own sync-utils.yml differs from the one above: it checks out main, opens the sync pull request against main and merges it, then deletes the sync branch. Its steps fail visibly (a red run) instead of continuing after a failure, and its last step starts deploy.yml itself (workflow_dispatch) so the new code is deployed, because merges made with the built-in token do not start the push-triggered deploy. If that last step only prints a warning, start the deploy by hand (Actions → Deploy → Run workflow, branch main). The “unrelated histories” note below does not apply to it.
 
 To trigger the pipeline: update VERSION in ffd-station-display-utils on the staging branch together with the utility change. To sync a single Worker repository by hand: Actions → Sync shared utils → Run workflow in that repository.
 
@@ -1231,6 +1335,18 @@ Requirements and behaviors to know:
 |CARD_ELEVATED   |rgba(255,255,255,0.11)      |Slightly raised blocks within a card                     |
 |CARD_HEADER     |rgba(255,255,255,0.16)      |Today/primary panel header — highest card-level elevation|
 
+**Status color tokens** (status-colors.js). Each state has a light/stripe color (COLOR), a panel background (BG) and message text (TEXT). The values equal those the status dashboard rendered before the module existed.
+
+|**Token**               |**Value**              |**Usage**                              |
+|------------------------|-----------------------|---------------------------------------|
+|STATUS_OK_COLOR         |#3dbb6b                |Healthy status light and stripe        |
+|STATUS_OK_BG / _TEXT    |rgba(255,255,255,0.04) / rgba(255,255,255,0.92)|Healthy panel background and text|
+|STATUS_DEGRADED_COLOR   |#b7950b                |Degraded status light and stripe       |
+|STATUS_DEGRADED_BG / _TEXT|rgba(40,40,0,0.55) / #e0d890|Degraded panel background and text|
+|STATUS_DOWN_COLOR       |#C8102E                |Down status light and failing-check dot|
+|STATUS_DOWN_BG / _TEXT  |rgba(50,0,0,0.55) / #ffaaaa|Down panel background and text     |
+|STATUS_SKIPPED_COLOR    |rgba(255,255,255,0.50) |Skipped-check dot (gray)               |
+
 |**Design Rule**                                                                                                                                                                                                   |
 |------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 |ACCENT_COLOR is used functionally only — never as a decorative top border or purely ornamental element. Only font weights 400 and 700 are portable across the Pi font fallback chain. Do not use 300, 500, or 600.|
@@ -1239,7 +1355,7 @@ Requirements and behaviors to know:
 
 ## 13.1 Branch Strategy
 
-Each Worker repository uses two branches. All changes must go through staging before being merged to main. Staging is the default branch in every Worker repository, so edits and uploads made in the GitHub web interface land on staging rather than main.
+Each Worker repository uses two branches. All changes must go through staging before being merged to main. Staging is the default branch in every Worker repository except status-dashboard, so edits and uploads made in the GitHub web interface land on staging rather than main. status-dashboard is the one exception: it has only a main branch (Section 11A.2), so its changes go through pull requests into main.
 
 |**Branch**|**Deploys To**                      |**Purpose**                                         |
 |----------|------------------------------------|----------------------------------------------------|
@@ -1283,7 +1399,7 @@ Follow these steps in order for all code changes:
 
 ## 13.4 Monitoring Deployments
 
-Every deployment is logged in the Actions tab of the GitHub repository. All 9 Workers are monitored by UptimeRobot via their /healthz endpoints. Alerts are sent by email when any Worker goes down or recovers.
+Every deployment is logged in the Actions tab of the GitHub repository. All 10 Workers are monitored by UptimeRobot via their /healthz endpoints, and the status dashboard (Section 11A) shows all of the display Workers’ health, production and staging, on one page. Alerts are sent by email when any Worker goes down or recovers.
 
 ## 13.5 Adding a New Worker to the System
 
@@ -1306,7 +1422,7 @@ This is the process used to add newsletter-slides-display (Section 11) in Novemb
 1. Create a public GitHub repository under wehnerb, initialized with a README (this creates the main branch). Create a staging branch from main, then go to Settings → Branches and make staging the default branch. The default branch matters: the sync workflow is started by events that only run workflow files on the default branch.
 1. Go to Settings → Actions → General and set the workflow permissions to match an existing Worker repository, including the option that allows GitHub Actions to create and approve pull requests. If that option is off, the sync cannot open its pull request.
 1. On the staging branch, create the .github/workflows folder and upload sync-utils.yml. Inside the file, the repository name is read from github.repository, so the same file works in any repository. (The copy in daily-message-display instead names its own repository in two places, which must be changed if that copy is reused.)
-1. Run the sync by hand: Actions → Sync shared utils → Run workflow (branch staging). Confirm src/shared/ on staging now contains VERSION plus the shared modules (currently alert-colors.js, colors.js, fetch-helpers.js, google-auth.js, html.js, layouts.js, and rotation.js), and that the sync pull request shows as merged. Do not rely on the green ticks alone (Section 12.4).
+1. Run the sync by hand: Actions → Sync shared utils → Run workflow (branch staging). Confirm src/shared/ on staging now contains VERSION plus the shared modules (currently alert-colors.js, colors.js, fetch-helpers.js, google-auth.js, html.js, layouts.js, rotation.js, and status-colors.js), and that the sync pull request shows as merged. Do not rely on the green ticks alone (Section 12.4).
 1. Expect the last step of that first run, “Merge staging into main,” to fail with “refusing to merge unrelated histories.” It is harmless in a brand-new repository: staging is already updated and main receives everything in step 12. Optionally delete the leftover sync-utils-v* branch.
 1. Add the GitHub repository secrets: CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID, plus any Worker-specific secrets. List each Worker-specific secret in the secrets: block of deploy.yml so GitHub pushes it to Cloudflare on every deploy (Section 2.3).
 1. Upload, one file at a time to staging: src/index.js (into the existing src folder, not src/shared), wrangler.toml, README.md, and finally .github/workflows/deploy.yml. Uploading deploy.yml last means its first run starts only after everything it needs is present.
@@ -1314,8 +1430,9 @@ This is the process used to add newsletter-slides-display (Section 11) in Novemb
 1. Remove any test content (staging and production may share external resources such as the Drive folder).
 1. Add the new repository to notify-workers.yml in ffd-station-display-utils: put the entry at the end of the REPOS list with the exact spelling “wehnerb/repository-name” (a misspelled owner or name makes the notify job fail with a 404), and update the repository count in its comments. Then edit the WORKER_REPO_DISPATCH_TOKEN fine-grained token (GitHub → Settings → Developer settings → Personal access tokens → Fine-grained tokens) so its repository access includes the new repository.
 1. Open a pull request from staging to main and merge it with “Create a merge commit.” Do not squash or rebase, which breaks the shared history and makes the sync’s automatic merge into main fail on every future utils update. Confirm the production deploy and the production /healthz URL.
+1. Add the new Worker to the WORKER_NAMES list in the CONFIG block of src/index.js in the status-dashboard repository (Section 11A.5) so the status page shows it, production and staging. Use a pull request into main there; the Worker must have a /healthz endpoint in the standard “status:” format.
 1. Add an UptimeRobot monitor on the production /healthz URL (5-minute interval, same alert contacts as the others) and add the production URL to the station displays following the normal rollout.
-1. Update this documentation: add the repository to Sections 2.2 and 2.3, add a project section like Section 11, update Sections 12.4, 14.4, and 14.5, and update every count of Workers.
+1. Update this documentation: add the repository to Sections 2.2 and 2.3, add a project section like Section 11, update Sections 11A.5, 12.4, 14.4, and 14.5, and update every count of Workers.
 
 # 14. IT Support Reference
 
@@ -1333,7 +1450,7 @@ IT involvement would typically only be needed for:
 
 The display screens must have outbound internet access on port 443 (HTTPS) to the following domains:
 
-- *.workers.dev — Cloudflare Worker endpoints (all 9 Worker projects)
+- *.workers.dev — Cloudflare Worker endpoints (all 9 display Worker projects; the status dashboard is only opened by staff in a browser)
 - docs.google.com — Google Slides embeds
 - cdnjs.cloudflare.com — Leaflet.js CSS and JavaScript for the weather display radar map
 - *.basemaps.cartocdn.com — CartoDB Dark Matter base map tiles for the radar display
@@ -1360,7 +1477,10 @@ Note: [www.dot.nd.gov](http://www.dot.nd.gov), usgs-nims-images.s3.amazonaws.com
 |Tornado Watch or Severe Thunderstorm Watch not showing as an alert banner|Pre-June-2026 code querying NWS by forecast zone instead of county zone (fixed — see Sections 10.6.1 / 7.6.1)|Confirm the deployed Worker is running code from main after the June 2026 fix. If still missing, verify NWS_COUNTY_CODE (NDC017) is used in the alert fetch URL, not NWS_ALERT_ZONE.                                                                                                                            |
 |Weather radar map is white or partially loaded   |Leaflet map initialization timing issue on Pi hardware                                  |This is a known intermittent issue. The display refreshes automatically and typically self-resolves on the next cycle.                                                                                                                                                                                                          |
 |Weather display shows no AQI badge               |AIRNOW_API_KEY missing or AirNow API unavailable                                        |Check that AIRNOW_API_KEY is set in the Cloudflare dashboard for weather-display. The badge is silently omitted when unavailable.                                                                                                                                                                                               |
-|UptimeRobot shows a Worker as down               |Worker returning non-200 status or timing out                                           |Load the /healthz URL directly in a browser. If it returns “status: healthy”, the alert may have been a transient blip. If it returns “status: degraded”, check the detail lines — for calendar-display, “nextcloud: authentication failed” points directly to Section 7.11. Otherwise check Cloudflare Worker logs for details.|
+|UptimeRobot shows a Worker as down               |Worker returning non-200 status or timing out                                           |Load the /healthz URL directly in a browser. If it returns “status: healthy”, the alert may have been a transient blip. If it returns “status: degraded”, check the detail lines (or look at the status dashboard, Section 11A, which shows these lines for every Worker) — for calendar-display, “nextcloud: authentication failed” points directly to Section 7.11. Otherwise check Cloudflare Worker logs for details.|
+|Status dashboard shows every endpoint as Down with HTTP 404 (body mentions “error code: 1042”)|The global_fetch_strictly_public flag is missing from the status-dashboard wrangler.toml, or the latest deploy did not run|Restore the compatibility_flags line in wrangler.toml and re-run the deploy (Section 11A.7).|
+|Status dashboard shows a Worker as Degraded although the Worker works|A dependency check on that Worker is failing; some Workers (weather-display) stay “healthy” on purpose when an optional source fails|Read the failing check named on the card. For weather-display, “airnow: unexpected status 401” means the AirNow key is wrong or expired (Section 10.7).|
+|Status dashboard does not load, or its newest changes are not visible|The deploy did not run (for example after a shared-utilities sync) or the 10-second result cache is still serving the previous page|Check the Actions tab of status-dashboard; start Deploy by hand if needed (Section 12.4). Wait 10 seconds and reload.|
 |Newsletter slide is not appearing               |The file name breaks the naming convention, a date is not a real date or the date range does not include today, the image is over the pixel limit, or the file is inside a subfolder|Check the name against the table in Section 11.6. Open the Worker’s logs in Cloudflare and look for an “Ignored file” line that names the file and the reason. Images over 16 million pixels are skipped, and files in subfolders are ignored on purpose.|
 |Newsletter display shows the no-slides screen although slides exist|Google Drive could not be read (the page retries every 60 seconds), or every slide is outside its dates|Verify the Drive folder is shared with the service account email, GOOGLE_DRIVE_FOLDER_ID is correct in the GitHub secrets, and the latest deploy ran after any secret change (Section 2.3). Compare each slide’s dates with today’s date in Central time.|
 |Newsletter display shows CONFIGURATION ERROR    |A required secret is missing or the folder ID is malformed                              |The screen names the problem. Fix the GitHub repository secret, then re-run the latest deploy for the staging and main branches.|
@@ -1372,7 +1492,7 @@ Note: [www.dot.nd.gov](http://www.dot.nd.gov), usgs-nims-images.s3.amazonaws.com
 
 ## 14.4 Uptime Monitoring
 
-All 9 Workers are monitored via UptimeRobot at 5-minute intervals. Each monitor checks the Worker’s /healthz endpoint and alerts by email when the Worker is down or recovers.
+All 10 Workers are monitored via UptimeRobot at 5-minute intervals. Each monitor checks the Worker’s /healthz endpoint and alerts by email when the Worker is down or recovers.
 
 |**Monitor Name**                    |**URL**                                                               |
 |------------------------------------|----------------------------------------------------------------------|
@@ -1385,6 +1505,7 @@ All 9 Workers are monitored via UptimeRobot at 5-minute intervals. Each monitor 
 |FFD Probationary Firefighter Display|<https://probationary-firefighter-display.bwehner.workers.dev/healthz>|
 |FFD Weather Display                 |<https://weather-display.bwehner.workers.dev/healthz>                 |
 |FFD Newsletter Slides Display       |<https://newsletter-slides-display.bwehner.workers.dev/healthz>       |
+|FFD Status Dashboard                |<https://status-dashboard.bwehner.workers.dev/healthz>                |
 
 ## 14.5 Service Limits & Monitoring
 
@@ -1398,11 +1519,11 @@ All 9 Workers are monitored via UptimeRobot at 5-minute intervals. Each monitor 
 |NOAA NWPS / NWS APIs               |No documented hard limit          |Low — all responses edge-cached for 15–60 minutes                          |Monitor via displays on screens                       |
 |AirNow API                         |500 req/hour                      |~8–16 req/hour across 8 stations — well within limit                       |docs.airnowapi.org → My Account                       |
 |RainViewer API                     |No documented hard limit          |Low — metadata fetched per Worker request; tiles fetched by display browser|Monitor via weather display on screens                |
-|UptimeRobot                        |50 monitors, 5-min interval (free)|9 monitors active — well within limit                                      |uptimerobot.com → Dashboard                           |
+|UptimeRobot                        |50 monitors, 5-min interval (free)|10 monitors active — well within limit                                      |uptimerobot.com → Dashboard                           |
 
 ### 14.5.1 Measured Worker Request Volume (November 2026)
 
-Cloudflare counts all Workers together against the 100,000 requests per day Free-plan limit. The count resets at 00:00 UTC (6 PM CST, 7 PM CDT), and when the limit is exceeded every Worker returns Error 1027 until the reset, so all station displays would fail and UptimeRobot would alert for all 9 monitors.
+Cloudflare counts all Workers together against the 100,000 requests per day Free-plan limit. The count resets at 00:00 UTC (6 PM CST, 7 PM CDT), and when the limit is exceeded every Worker returns Error 1027 until the reset, so all station displays would fail and UptimeRobot would alert for all 10 monitors.
 
 Measured invocations for the 24 hours ending Nov 19, 2026 at about 11:15 (dashboard: Workers & Pages → Overview → Worker Invocations). At that time 4 of the 8 stations were on the cached Image Proxy build running on the staging Worker, so Image Proxy traffic is split between two rows:
 
@@ -1426,6 +1547,8 @@ Notes:
 - probationary-firefighter-display roughly doubled (about 45 to about 85 per 15 minutes) at about 07:30 on Nov 19, when its display switched to a new person and all stations reloaded the images and data. The 24-hour total therefore understates the rate at that time; the combined rate was about 970–1,000 per 15 minutes (about 93,000–96,000 per day) before all stations were cached. The volume of this Worker may depend on which person is being shown.
 - Before the display cycle was shortened on Nov 17, 2026, Image Proxy traffic was about 400 per 15 minutes; afterward it was about 650 (Section 3.10).
 - After page caching reaches all eight stations the combined rate is estimated at about 880–910 per 15 minutes (about 82,000–88,000 per day). This is an estimate and should be replaced by a measured value.
+
+- The measurements above were taken before the status dashboard existed. Each uncached dashboard page load adds about 19 requests (1 for the dashboard and 18 to the Workers it checks), and the 10-second cache limits that to about 6 checks per minute at most (Section 11A.6). In December 2026 the combined daily volume was reported at about 70,000 requests per day; this is a rough figure and is not part of the table above.
 
 **Daily check.** Around 5:30 PM Central, add up the Worker Invocations for the last 24 hours (the quota day ends at 6 PM). Working thresholds (rules of thumb, not Cloudflare values): under about 85,000 needs no action; 85,000–95,000 means lengthening screen display times (Section 3.10); over about 95,000 means acting the same day.
 
@@ -1461,6 +1584,7 @@ For local network connectivity issues preventing displays from reaching external
 |Department News Display                  |Card-based department-wide and station-specific news feed sourced from Google Sheets. Supports recurring items, new item highlighting, and auto-scrolling for overflow content.       |Medium      |Complete           |
 |Weather Display                          |Full weather display with animated RainViewer radar, NWS current conditions, 3-day forecast, AirNow AQI, and active/future alert banners.                                             |Medium      |Complete           |
 |Newsletter Slides Display                |Expiring newsletter slide images from a dedicated Drive folder. File names carry start and end dates; active slides rotate through the day; a no-slides screen with an optional QR code appears when none are active.|Medium      |Complete           |
+|Status Dashboard                         |Single staff page showing the live /healthz result of every Worker, production and staging, with a status light and the name of any failing check. Shared status-light colors live in the utils repository.|Medium      |Complete           |
 |Birthday & Department Anniversary Display|Display birthdays and department hire anniversaries for the current week or month.                                                                                                    |Low         |Under Consideration|
 |Retirement Countdown                     |Countdown display for upcoming retirements (with member permission).                                                                                                                  |Low         |Under Consideration|
 |Additional River Gauges                  |Add additional NOAA gauge locations to the river-level-display GAUGES registry (e.g., Moorhead, MN — gauge MHDN8).                                                                    |Low         |Under Consideration|
